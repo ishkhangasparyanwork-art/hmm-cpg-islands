@@ -1,5 +1,5 @@
 # CpG Island Detection using HMM
-
+[📊 View the Project Presentation](https://ishkhangasparyanwork-art.github.io/hmm-cpg-islands/)
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
 ![Numba](https://img.shields.io/badge/Numba-Accelerated-green)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
