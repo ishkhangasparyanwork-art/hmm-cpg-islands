@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>CpG Island Detection - Presentation</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;0,900;1,300&family=Open+Sans:wght@300;400;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet"/>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        body { 
+            margin: 0; 
+            padding: 0; 
+            background-color: #35746e;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* Presentation Container */
+        #presentation-stage {
+            width: 1280px;
+            height: 720px;
+            position: relative;
+            background-color: white;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        /* Slide Classes */
+        .slide {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: none; /* Hidden by default */
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        .slide.active {
+            display: block;
+            opacity: 1;
+        }
+
+        /* Navigation Controls */
+        .left-nav-controls {
+            position: fixed;
+            bottom: centre;
+            left: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 9999;
+            opacity: 0.5;
+            transition: opacity 0.3s;
+        }
+        .right-nav-controls {
+            position: fixed;
+            bottom: centre;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 9999;
+            opacity: 0.5;
+            transition: opacity 0.3s;
+        }
+        .nav-controls:hover { opacity: 1; }
+        
+        .nav-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.5);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: sans-serif;
+            font-weight: bold;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.4); }
+
+        /* Shared Styles from slides */
+        .serif { font-family: 'Merriweather', serif; }
+        .sans { font-family: 'Open Sans', sans-serif; }
+        .mono { font-family: 'Roboto Mono', monospace; }
+        .bg-pattern {
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .bg-pattern-dark {
+             background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+             background-size: 24px 24px;
+        }
+        .bg-dots {
+             background-color: #f8fafc;
+             background-image: url("data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23cbd5e1' fill-opacity='0.4' fill-rule='evenodd'%3E%3Ccircle cx='3' cy='3' r='1'/%3E%3C/g%3E%3C/svg%3E");
+        }
+        
+        /* MathJax Font Override */
+        .math-display {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="presentation-stage">
+
+        <div class="slide active">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-900 border-t-8 border-teal-800">
+                <div class="absolute top-10 left-10 opacity-5"><i class="fas fa-dna text-8xl text-teal-900"></i></div>
+                <div class="absolute top-20 right-20 opacity-5"><i class="fas fa-microscope text-7xl text-teal-900"></i></div>
+                <div class="flex-1 flex flex-col items-center justify-center z-10 px-16 pb-20">
+                     <div class="max-w-5xl text-center mb-10">
+                        <p class="serif text-6xl font-black text-slate-900 leading-tight">Unsupervised Detection of CpG Islands in Genomic Sequences using Hidden Markov Models</p>
+                    </div>
+                    <div class="w-24 h-1.5 bg-teal-700 mb-10 rounded-full"></div>
+                </div>
+                <canvas class="absolute bottom-0 left-0 w-full h-[180px] z-0" height="180" id="dnaCanvas" width="1280"></canvas>
+            </div>
+            <script>
+                {
+                    const canvas = document.getElementById('dnaCanvas');
+                    const ctx = canvas.getContext('2d');
+                    function drawDNA() {
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        const width = canvas.width;
+                        const height = canvas.height;
+                        const centerY = height * 0.6;
+                        const amplitude = 30;
+                        const frequency = 0.015;
+                        ctx.lineCap = 'round';
+                        for (let x = 0; x < width; x += 3) {
+                            const y1 = centerY + Math.sin(x * frequency) * amplitude;
+                            const y2 = centerY + Math.sin(x * frequency + Math.PI) * amplitude;
+                            const phase = Math.sin(x * frequency);
+                            if (x % 30 === 0) {
+                                ctx.strokeStyle = `rgba(13, 148, 136, 0.2)`;
+                                ctx.lineWidth = 2;
+                                ctx.beginPath();
+                                ctx.moveTo(x, y1);
+                                ctx.lineTo(x, y2);
+                                ctx.stroke();
+                            }
+                            ctx.fillStyle = `rgba(17, 94, 89, ${0.3 + (phase * 0.1)})`;
+                            ctx.beginPath();
+                            ctx.arc(x, y1, 2.5, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = `rgba(20, 184, 166, ${0.3 - (phase * 0.1)})`;
+                            ctx.beginPath();
+                            ctx.arc(x, y2, 2.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    drawDNA();
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Introduction</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Genomic Data at Scale</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-database text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-12 items-center">
+                    <div class="w-1/2 space-y-8">
+                        <div class="bg-white/80 backdrop-blur-sm p-6 rounded-lg border-l-4 border-teal-600 shadow-sm">
+                            <h2 class="sans text-xl font-bold text-teal-800 mb-3 flex items-center"><i class="fas fa-dna mr-3"></i> The Human Genome Project</h2>
+                            <p class="sans text-slate-600 leading-relaxed text-lg">The completion of the Human Genome Project provided us with the complete sequence of human DNA—a massive biological instruction set.</p>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-server text-teal-600"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">Billions of Observations</h3><p class="sans text-slate-600 mt-1">Modern sequencing technologies generate billions of raw nucleotide observations (A, C, G, T), creating a "big data" challenge in biology.</p></div>
+                            </div>
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-robot text-teal-600"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">The Need for Automation</h3><p class="sans text-slate-600 mt-1">Manually interpreting this sequence is impossible. We need unsupervised computational methods to automatically discover and label hidden biological patterns.</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-1/2 h-full flex flex-col items-center justify-center relative">
+                        <div class="w-full h-[450px] bg-slate-900 rounded-xl shadow-2xl overflow-hidden relative border border-slate-700">
+                            <div class="h-8 bg-slate-800 border-b border-slate-700 flex items-center px-4 space-x-2">
+                                <div class="w-3 h-3 rounded-full bg-red-500"></div><div class="w-3 h-3 rounded-full bg-yellow-500"></div><div class="w-3 h-3 rounded-full bg-green-500"></div>
+                                <div class="ml-4 text-xs font-mono text-slate-400">hg38_chr21_raw_sequence.fa</div>
+                            </div>
+                            <canvas height="420" id="dnaMatrix" width="560"></canvas>
+                            <div class="absolute bottom-6 right-6 bg-teal-600/90 backdrop-blur text-white px-4 py-3 rounded shadow-lg max-w-xs">
+                                <div class="flex items-center mb-2"><i class="fas fa-search mr-2"></i><span class="font-bold text-sm uppercase tracking-wide">Signal vs Noise</span></div>
+                                <p class="text-xs sans leading-snug">The raw sequence contains no explicit boundaries. Where do the functional regions begin and end?</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">2</p>
+                </div>
+            </div>
+            <script>
+                {
+                    const canvas = document.getElementById('dnaMatrix');
+                    const ctx = canvas.getContext('2d');
+                    const bases = ['A', 'C', 'G', 'T'];
+                    const fontSize = 14;
+                    const columns = Math.ceil(canvas.width / fontSize);
+                    const rows = Math.ceil(canvas.height / fontSize);
+                    const grid = [];
+                    for (let r = 0; r < rows; r++) {
+                        const row = [];
+                        for (let c = 0; c < columns; c++) {
+                            row.push(bases[Math.floor(Math.random() * bases.length)]);
+                        }
+                        grid.push(row);
+                    }
+                    function draw() {
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        ctx.font = `${fontSize}px monospace`;
+                        for (let r = 0; r < rows; r++) {
+                            for (let c = 0; c < columns; c++) {
+                                const base = grid[r][c];
+                                const isIsland = (r > 10 && r < 20 && c > 15 && c < 30);
+                                if (isIsland) {
+                                    ctx.fillStyle = (base === 'C' || base === 'G') ? '#2dd4bf' : '#99f6e4';
+                                    ctx.globalAlpha = 1.0;
+                                    ctx.fillText(base, c * fontSize, r * fontSize + fontSize);
+                                } else {
+                                    ctx.fillStyle = '#64748b';
+                                    ctx.globalAlpha = 0.3;
+                                    ctx.fillText(base, c * fontSize, r * fontSize + fontSize);
+                                }
+                            }
+                        }
+                        ctx.globalAlpha = 1.0;
+                    }
+                    draw();
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Biological Context</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">What Are CpG Islands?</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-microscope text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-12 items-center">
+                    <div class="w-1/2 space-y-8">
+                        <div class="bg-white/80 backdrop-blur-sm p-6 rounded-lg border-l-4 border-teal-600 shadow-sm">
+                            <h2 class="sans text-xl font-bold text-teal-800 mb-3 flex items-center"><i class="fas fa-quote-left mr-3 text-teal-400"></i> Definition</h2>
+                            <p class="sans text-slate-600 leading-relaxed text-lg"><strong>CpG islands</strong> are short genomic regions (typically 500-2000 base pairs) where the frequency of the Cytosine-Guanine (CG) dinucleotide is significantly higher than the rest of the genome.</p>
+                        </div>
+                        <div class="space-y-6">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center mt-1 border border-teal-100"><span class="serif font-bold text-teal-700 text-lg">CG</span></div>
+                                <div class="ml-5"><h3 class="serif text-lg font-bold text-slate-800">The "CpG" Notation</h3><p class="sans text-slate-600 mt-1 text-sm">"CpG" stands for <strong>C</strong>ytosine — <strong>p</strong>hosphate — <strong>G</strong>uanine. The "p" emphasizes the phosphodiester bond connecting them on the <em>same</em> DNA strand.</p></div>
+                            </div>
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center mt-1 border border-teal-100"><i class="fas fa-map-marker-alt text-teal-600 text-xl"></i></div>
+                                <div class="ml-5"><h3 class="serif text-lg font-bold text-slate-800">Biological Signposts</h3><p class="sans text-slate-600 mt-1 text-sm">Approximately <strong>70% of gene promoters</strong> are located within CpG islands, acting as "landing pads" for transcription machinery.</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-1/2 h-full flex flex-col items-center justify-center">
+                        <div class="w-full bg-white rounded-xl shadow-xl border border-slate-200 p-6 relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-full h-1 bg-teal-500"></div>
+                            <h3 class="sans text-center font-bold text-slate-700 mb-2 text-sm uppercase tracking-wide">Genomic Landscape: GC Content</h3>
+                            <div class="h-[280px] w-full"><canvas id="gcChart"></canvas></div>
+                            <div class="mt-4 grid grid-cols-2 gap-4 text-xs sans border-t border-slate-100 pt-4">
+                                <div class="flex items-center"><div class="w-3 h-3 bg-slate-300 rounded mr-2"></div><div><strong class="block text-slate-700">Background DNA</strong><span class="text-slate-500">~40% GC Content</span></div></div>
+                                <div class="flex items-center"><div class="w-3 h-3 bg-teal-500 rounded mr-2"></div><div><strong class="block text-slate-700">CpG Island</strong><span class="text-slate-500">&gt;60% GC Content</span></div></div>
+                            </div>
+                        </div>
+                        <div class="w-full mt-6 bg-slate-50 rounded-lg p-4 border border-slate-200 flex items-center justify-between">
+                            <div class="text-center w-1/3 border-r border-slate-200 pr-4"><p class="serif text-2xl font-bold text-slate-300">AT<span class="text-slate-400">CG</span>AT</p><p class="sans text-[10px] uppercase text-slate-400 mt-1">Background (Sparse)</p></div>
+                            <div class="text-center w-1/3 px-2"><i class="fas fa-arrow-right text-teal-500 mb-1"></i></div>
+                            <div class="text-center w-1/3 border-l border-slate-200 pl-4"><p class="serif text-2xl font-bold text-teal-600">CGCG<span class="text-teal-400">CG</span></p><p class="sans text-[10px] uppercase text-teal-600 mt-1">Island (Dense)</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">3</p>
+                </div>
+            </div>
+            <script>
+                {
+                    const ctx = document.getElementById('gcChart').getContext('2d');
+                    const labels = Array.from({length: 100}, (_, i) => i);
+                    const dataPoints = labels.map(i => {
+                        let val = 40 + (Math.random() * 10 - 5);
+                        if (i > 35 && i < 65) {
+                            const dist = Math.min(i - 35, 65 - i);
+                            const boost = 25 * (1 - Math.exp(-0.5 * dist)); 
+                            val += boost;
+                        }
+                        return val;
+                    });
+                    const gradient = ctx.createLinearGradient(0, 0, 0, 300);
+                    gradient.addColorStop(0, 'rgba(20, 184, 166, 0.5)');
+                    gradient.addColorStop(1, 'rgba(20, 184, 166, 0.05)');
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: '% GC Content',
+                                data: dataPoints,
+                                borderColor: '#0d9488',
+                                backgroundColor: gradient,
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { enabled: false },
+                                annotation: {
+                                    annotations: {
+                                        box1: {
+                                            type: 'box', xMin: 35, xMax: 65,
+                                            backgroundColor: 'rgba(20, 184, 166, 0.1)',
+                                            borderColor: 'rgba(20, 184, 166, 0.3)', borderWidth: 1,
+                                            label: { content: 'CpG Island', enabled: true, color: '#0f766e', font: { size: 10, weight: 'bold' } }
+                                        }
+                                    }
+                                }
+                            },
+                            scales: {
+                                x: { display: false },
+                                y: { min: 0, max: 100, ticks: { stepSize: 20 } }
+                            }
+                        }
+                    });
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Problem Statement</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Finding Hidden CpG Islands</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-search-location text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex flex-col z-10 px-24 py-12 justify-center">
+                    <p class="sans text-xl text-slate-600 mb-10 max-w-4xl leading-relaxed">Our objective is to accurately segment a massive, continuous stream of genetic data into biologically distinct regions without prior knowledge of their locations.</p>
+                    <div class="space-y-8">
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-file-code text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-2 group-hover:text-teal-800 transition-colors duration-300">Unlabeled Input Data</h3><p class="sans text-slate-600 text-lg leading-relaxed">We process long DNA sequences composed of standard nucleotides (A, C, G, T) and ambiguous 'N' characters. The data arrives without any annotations or markers.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-tag text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-2 group-hover:text-teal-800 transition-colors duration-300">Binary Classification Goal</h3><p class="sans text-slate-600 text-lg leading-relaxed">The core task is to assign a binary label—<span class="font-semibold text-teal-700">'CpG Island'</span> or <span class="font-semibold text-slate-500">'Background'</span>—to every single nucleotide base in the sequence.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-mask text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-2 group-hover:text-teal-800 transition-colors duration-300">The "Hidden" Challenge</h3><p class="sans text-slate-600 text-lg leading-relaxed">The true state boundaries are invisible in the raw text. We must infer them solely from statistical differences in nucleotide frequency and transition patterns.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">4</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Solution Overview</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Hidden Markov Models (HMMs)</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-project-diagram text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-12 items-center">
+                    <div class="w-1/2 space-y-8">
+                        <div class="bg-white/80 backdrop-blur-sm p-6 rounded-lg border-l-4 border-teal-600 shadow-sm">
+                            <h2 class="sans text-xl font-bold text-teal-800 mb-3 flex items-center"><i class="fas fa-eye-slash mr-3"></i> Modeling the Unseen</h2>
+                            <p class="sans text-slate-600 leading-relaxed text-lg">An HMM is a statistical tool designed for systems where the underlying process is <strong>hidden</strong> (the biological state) but generates <strong>observable</strong> outputs (the DNA sequence).</p>
+                        </div>
+                        <div class="space-y-6">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-dna text-teal-600 text-xl"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">The Observable Data</h3><p class="sans text-slate-600 mt-1">We see the sequence of nucleotides: <code>A, C, G, T</code>. This is the only information available to the model.</p></div>
+                            </div>
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-layer-group text-teal-600 text-xl"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">The Hidden States</h3><p class="sans text-slate-600 mt-1">The true biological context—whether a base is inside a <strong>CpG Island</strong> or in the <strong>Background</strong>—is the hidden state sequence we want to uncover.</p></div>
+                            </div>
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-brain text-teal-600 text-xl"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">Unsupervised Learning</h3><p class="sans text-slate-600 mt-1">The model learns the statistical properties (transition and emission probabilities) of these states automatically, without prior labeling.</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-1/2 h-full flex flex-col items-center justify-center relative">
+                        <div class="w-full h-[480px] bg-slate-50 rounded-xl shadow-lg border border-slate-200 p-6 relative flex flex-col justify-center">
+                            <div class="absolute top-4 left-6 text-xs font-bold text-slate-400 uppercase tracking-widest">HMM Architecture Concept</div>
+                            <canvas height="400" id="hmmCanvas" width="560"></canvas>
+                            <div class="flex justify-center gap-6 mt-4">
+                                <div class="flex items-center text-sm text-slate-600"><span class="w-3 h-3 rounded-full bg-teal-600 mr-2"></span> Hidden State</div>
+                                <div class="flex items-center text-sm text-slate-600"><span class="w-3 h-3 bg-slate-200 border border-slate-400 mr-2"></span> Observation</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">5</p>
+                </div>
+            </div>
+            <script>
+                {
+                    const canvas = document.getElementById('hmmCanvas');
+                    const ctx = canvas.getContext('2d');
+                    const startX = 60;
+                    const startY_hidden = 100;
+                    const startY_obs = 300;
+                    const nodeSpacing = 110;
+                    const radius = 25;
+                    const obsSize = 40;
+                    const steps = 5;
+                    const states = ['Bg', 'CpG', 'CpG', 'CpG', 'Bg'];
+                    const obs = ['A', 'C', 'G', 'C', 'T'];
+
+                    function drawArrow(fromX, fromY, toX, toY, color = '#94a3b8', width = 2) {
+                        const headlen = 10;
+                        const angle = Math.atan2(toY - fromY, toX - fromX);
+                        ctx.beginPath();
+                        ctx.moveTo(fromX, fromY);
+                        ctx.lineTo(toX, toY);
+                        ctx.strokeStyle = color;
+                        ctx.lineWidth = width;
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+                        ctx.lineTo(toX, toY);
+                        ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+                        ctx.fillStyle = color;
+                        ctx.fill();
+                    }
+
+                    function drawHMM() {
+                        ctx.setLineDash([5, 5]);
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(20, 40, 520, 120);
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = 'bold 12px "Open Sans"';
+                        ctx.fillText("HIDDEN STATE SEQUENCE (Unknown)", 30, 30);
+                        ctx.setLineDash([]);
+
+                        ctx.setLineDash([5, 5]);
+                        ctx.strokeRect(20, 240, 520, 120);
+                        ctx.fillStyle = '#64748b';
+                        ctx.fillText("OBSERVED SEQUENCE (Known)", 30, 230);
+                        ctx.setLineDash([]);
+
+                        for (let i = 0; i < steps - 1; i++) {
+                            const x1 = startX + i * nodeSpacing + radius;
+                            const y1 = startY_hidden;
+                            const x2 = startX + (i + 1) * nodeSpacing - radius;
+                            const y2 = startY_hidden;
+                            drawArrow(x1, y1, x2, y2, '#0f766e', 3);
+                        }
+                        for (let i = 0; i < steps; i++) {
+                            const x = startX + i * nodeSpacing;
+                            const y1 = startY_hidden + radius;
+                            const y2 = startY_obs - obsSize/2 - 5;
+                            drawArrow(x, y1, x, y2, '#64748b', 2);
+                        }
+                        for (let i = 0; i < steps; i++) {
+                            const x = startX + i * nodeSpacing;
+                            ctx.beginPath();
+                            ctx.arc(x, startY_hidden, radius, 0, 2 * Math.PI);
+                            ctx.fillStyle = states[i] === 'CpG' ? '#0d9488' : '#cbd5e1';
+                            ctx.fill();
+                            ctx.strokeStyle = '#0f766e';
+                            ctx.lineWidth = 2;
+                            ctx.stroke();
+                            ctx.fillStyle = states[i] === 'CpG' ? 'white' : '#1e293b';
+                            ctx.font = 'bold 12px "Open Sans"';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(states[i], x, startY_hidden);
+
+                            ctx.fillStyle = '#f1f5f9';
+                            ctx.fillRect(x - obsSize/2, startY_obs - obsSize/2, obsSize, obsSize);
+                            ctx.strokeStyle = '#475569';
+                            ctx.lineWidth = 2;
+                            ctx.strokeRect(x - obsSize/2, startY_obs - obsSize/2, obsSize, obsSize);
+                            ctx.fillStyle = '#0f172a';
+                            ctx.font = 'bold 18px "Merriweather"';
+                            ctx.fillText(obs[i], x, startY_obs);
+                        }
+                    }
+                    drawHMM();
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-slate-50 z-0"></div>
+                <div class="z-10 px-12 pt-8 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Theoretical Foundations</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">HMM: Formal Definition (λ)</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-project-diagram text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex flex-col z-10 px-16 py-8 justify-start">
+                    <p class="sans text-lg text-slate-600 mb-8 max-w-5xl leading-relaxed">A Hidden Markov Model is statistically defined by a tuple <span class="font-bold text-teal-800">λ = (S, V, A, B, π)</span>, comprising five essential components that govern the system's hidden dynamics and observable outputs.</p>
+                    <div class="grid grid-cols-2 gap-x-12 gap-y-6">
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-eye-slash text-teal-600 text-sm"></i></div>
+                            <div class="ml-4 flex-1"><h3 class="serif text-lg font-bold text-slate-800 mb-1">Hidden States (S)</h3><p class="sans text-slate-600 text-sm leading-relaxed">The set of unobservable states <span class="font-mono text-teal-700">S = {S<sub>1</sub>, ..., S<sub>N</sub>}</span>. In our model, this corresponds to the two biological contexts: <b>CpG Island</b> and <b>Background</b>.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-dna text-teal-600 text-sm"></i></div>
+                            <div class="ml-4 flex-1"><h3 class="serif text-lg font-bold text-slate-800 mb-1">Observations (V)</h3><p class="sans text-slate-600 text-sm leading-relaxed">The set of visible symbols <span class="font-mono text-teal-700">V = {v<sub>1</sub>, ..., v<sub>M</sub>}</span> emitted by the system. For DNA, this is the alphabet <b>{A, C, G, T, N}</b>.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-exchange-alt text-teal-600 text-sm"></i></div>
+                            <div class="ml-4 flex-1"><h3 class="serif text-lg font-bold text-slate-800 mb-1">Transition Matrix (A)</h3><p class="sans text-slate-600 text-sm leading-relaxed">Defines the probability of moving between states: <br><span class="font-mono text-teal-700">a<sub>ij</sub> = P(q<sub>t</sub> = S<sub>j</sub> | q<sub>t-1</sub> = S<sub>i</sub>)</span>. <br> This captures the genomic structure.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-arrow-up-from-bracket text-teal-600 text-sm"></i></div>
+                            <div class="ml-4 flex-1"><h3 class="serif text-lg font-bold text-slate-800 mb-1">Emission Matrix (B)</h3><p class="sans text-slate-600 text-sm leading-relaxed">Defines the probability of observing a symbol from a state: <br><span class="font-mono text-teal-700">b<sub>j</sub>(k) = P(O<sub>t</sub> = v<sub>k</sub> | q<sub>t</sub> = S<sub>j</sub>)</span>. <br>This captures base composition.</p></div>
+                        </div>
+                        <div class="flex items-start group col-span-2 w-2/3">
+                            <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-hourglass-start text-teal-600 text-sm"></i></div>
+                            <div class="ml-4 flex-1"><h3 class="serif text-lg font-bold text-slate-800 mb-1">Initial Probabilities (π)</h3><p class="sans text-slate-600 text-sm leading-relaxed">The probability distribution for the starting state: <span class="font-mono text-teal-700">π<sub>i</sub> = P(q<sub>1</sub> = S<sub>i</sub>)</span>.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">6</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Theoretical Foundations</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Three Fundamental HMM Problems</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-layer-group text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex flex-col z-10 px-24 py-10 justify-center">
+                    <p class="sans text-xl text-slate-600 mb-8 max-w-4xl leading-relaxed">To apply Hidden Markov Models effectively to genomic data, we must solve three specific computational challenges associated with the model parameters <span class="font-serif italic">λ</span> and observations <span class="font-serif italic">O</span>.</p>
+                    <div class="space-y-6">
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-calculator text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-1 group-hover:text-teal-800 transition-colors duration-300">Problem 1: Evaluation</h3><p class="sans text-slate-600 text-lg leading-relaxed">Given a model <span class="font-serif italic font-semibold">λ</span> and observation sequence <span class="font-serif italic font-semibold">O</span>, calculate the probability <span class="font-mono font-medium text-teal-700">P(O|λ)</span>. This likelihood score tells us how well the model explains the observed data.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-unlock-alt text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-1 group-hover:text-teal-800 transition-colors duration-300">Problem 2: Decoding</h3><p class="sans text-slate-600 text-lg leading-relaxed">Given a model <span class="font-serif italic font-semibold">λ</span> and sequence <span class="font-serif italic font-semibold">O</span>, determine the optimal hidden state sequence <span class="font-mono font-medium text-teal-700">Q*</span>. This is the core segmentation task: identifying which parts are islands and which are background.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-brain text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-1 group-hover:text-teal-800 transition-colors duration-300">Problem 3: Learning</h3><p class="sans text-slate-600 text-lg leading-relaxed">Given an observation sequence <span class="font-serif italic font-semibold">O</span>, estimate the model parameters <span class="font-serif italic font-semibold">λ = (A, B, π)</span> that maximize the likelihood. This is the unsupervised training phase where the model discovers patterns on its own.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">7</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">HMM Evaluation Problem</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">The Forward Algorithm</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-calculator text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-8">
+                    <div class="w-1/3 flex flex-col justify-between">
+                        <div class="bg-teal-50 rounded-xl p-6 border border-teal-100 shadow-sm">
+                            <h3 class="sans text-teal-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-bullseye mr-2"></i> Purpose</h3>
+                            <p class="sans text-slate-700 leading-relaxed mb-4">Compute the probability of observing the sequence <span class="font-serif italic">O</span> given the model <span class="font-serif italic">λ</span>.</p>
+                            <div class="bg-white rounded p-3 text-center border border-teal-100 shadow-inner"><p class="math-display text-2xl text-teal-900">P(O | λ)</p></div>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm flex-1 mt-6 flex flex-col justify-center">
+                            <h3 class="sans text-slate-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-tachometer-alt mr-2 text-slate-400"></i> Efficiency</h3>
+                            <p class="sans text-slate-600 mb-4 text-sm">Solves the exponential complexity problem using dynamic programming.</p>
+                            <div class="flex justify-between items-center bg-slate-50 p-3 rounded border border-slate-100">
+                                <div class="text-center"><p class="text-xs text-slate-500 uppercase font-bold">Naive</p><p class="text-red-500 font-mono text-lg">O(N<sup>T</sup>)</p></div>
+                                <i class="fas fa-arrow-right text-slate-300"></i>
+                                <div class="text-center"><p class="text-xs text-slate-500 uppercase font-bold">Forward</p><p class="text-green-600 font-mono text-lg">O(N<sup>2</sup>T)</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-2/3 flex flex-col space-y-4">
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-3 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 1</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-2">Initialization (t = 1)</h4>
+                            <p class="sans text-slate-600 text-sm mb-3">Calculate probability of starting in state <span class="italic">i</span> and observing first symbol.</p>
+                            <div class="bg-slate-50 p-3 rounded border border-slate-200"><p class="math-display text-xl text-center text-slate-800">\(\alpha_1(i) = \pi_i b_i(O_1)\)</p></div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-3 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 2</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-2">Recursion (t = 2 to T)</h4>
+                            <p class="sans text-slate-600 text-sm mb-3">Sum probabilities from all previous states, transition to current, and emit symbol.</p>
+                            <div class="bg-slate-50 p-3 rounded border border-slate-200"><p class="math-display text-xl text-center text-slate-800">\(\alpha_t(j) = \left[ \sum_{i=1}^{N} \alpha_{t-1}(i) a_{ij} \right] b_j(O_t)\)</p></div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-3 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 3</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-2">Termination</h4>
+                            <p class="sans text-slate-600 text-sm mb-3">Sum the final forward variables for all states.</p>
+                            <div class="bg-slate-50 p-3 rounded border border-slate-200"><p class="math-display text-xl text-center text-slate-800">\(P(O|\lambda) = \sum_{i=1}^{N} \alpha_T(i)\)</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-8 right-12 bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-2 rounded-lg shadow-sm flex items-center">
+                    <i class="fas fa-exclamation-triangle mr-3 text-yellow-600"></i>
+                    <p class="sans text-sm font-semibold">Implementation Note: Computed in Log-Space to prevent underflow.</p>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">8</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-indigo-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-indigo-700 font-bold uppercase tracking-widest text-xs mb-1">HMM Decoding Problem</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">The Viterbi Algorithm</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-route text-indigo-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-8">
+                    <div class="w-1/3 flex flex-col justify-between">
+                        <div class="bg-indigo-50 rounded-xl p-6 border border-indigo-100 shadow-sm">
+                            <h3 class="sans text-indigo-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-bullseye mr-2"></i> Purpose</h3>
+                            <p class="sans text-slate-700 leading-relaxed mb-4">Find the single most likely sequence of hidden states <span class="font-serif italic">Q</span> that produced the observations.</p>
+                            <div class="bg-white rounded p-3 text-center border border-indigo-100 shadow-inner"><p class="math-display text-lg text-indigo-900">\( Q^* = \underset{Q}{\arg\max} P(Q \mid O, \lambda) \)</p></div>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm flex-1 mt-6 flex flex-col justify-center">
+                            <h3 class="sans text-slate-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-project-diagram mr-2 text-slate-400"></i> Methodology</h3>
+                            <p class="sans text-slate-600 mb-4 text-sm">Uses dynamic programming with <strong>maximization</strong> (finding the best path) rather than summation.</p>
+                            <div class="space-y-3">
+                                <div class="flex items-center"><div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 mr-3"><i class="fas fa-chevron-right text-xs"></i></div><p class="sans text-sm text-slate-700">Calculates <span class="font-serif italic font-bold">delta</span> (\(\delta\)): Best score to reach state \(i\)</p></div>
+                                <div class="flex items-center"><div class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 mr-3"><i class="fas fa-history text-xs"></i></div><p class="sans text-sm text-slate-700">Stores <span class="font-serif italic font-bold">psi</span> (\(\psi\)): Backpointer to reconstruct path</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-2/3 flex flex-col space-y-4">
+                        <div class="step-card bg-white rounded-lg border-l-4 border-indigo-500 shadow-sm p-4 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-bl">Step 1</div>
+                            <h4 class="sans text-indigo-800 font-bold text-lg mb-1">Initialization (t = 1)</h4>
+                            <p class="sans text-slate-600 text-xs mb-2">Compute initial probability for starting in state <span class="italic">i</span>.</p>
+                            <div class="bg-slate-50 p-2 rounded border border-slate-200"><p class="math-display text-lg text-center text-slate-800">\(\delta_1(i) = \pi_i b_i(O_1), \quad \psi_1(i) = 0\)</p></div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-indigo-500 shadow-sm p-4 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-bl">Step 2</div>
+                            <h4 class="sans text-indigo-800 font-bold text-lg mb-1">Recursion (t = 2 to T)</h4>
+                            <p class="sans text-slate-600 text-xs mb-2">Find max probability from previous states and store the path.</p>
+                            <div class="bg-slate-50 p-2 rounded border border-slate-200 grid grid-cols-1 gap-2">
+                                <p class="math-display text-lg text-center text-slate-800">\(\delta_t(j) = \max_{1 \le i \le N} [\delta_{t-1}(i) a_{ij}] b_j(O_t)\)</p>
+                                <p class="math-display text-lg text-center text-slate-600 border-t border-slate-200 pt-1">\(\psi_t(j) = \underset{1 \le i \le N}{\arg\max} [\delta_{t-1}(i) a_{ij}]\)</p>
+                            </div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-indigo-500 shadow-sm p-4 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-bl">Step 3</div>
+                            <h4 class="sans text-indigo-800 font-bold text-lg mb-1">Backtracking</h4>
+                            <p class="sans text-slate-600 text-xs mb-2">Find best final state and trace back the path.</p>
+                            <div class="bg-slate-50 p-2 rounded border border-slate-200 flex justify-around">
+                                <p class="math-display text-lg text-slate-800">\(P^* = \max_{i} \delta_T(i)\)</p>
+                                <p class="math-display text-lg text-slate-800 border-l border-slate-300 pl-4">\(q_t^* = \psi_{t+1}(q_{t+1}^*)\)</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-8 right-12 bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-2 rounded-lg shadow-sm flex items-center">
+                    <i class="fas fa-code mr-3 text-yellow-600"></i>
+                    <p class="sans text-sm font-semibold">Implementation Note: Log-space used to convert products to sums (avoid underflow).</p>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-indigo-700">9</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">HMM Learning Foundations</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">The Backward Algorithm</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-history text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-8">
+                    <div class="w-1/3 flex flex-col justify-between">
+                        <div class="bg-teal-50 rounded-xl p-6 border border-teal-100 shadow-sm">
+                            <h3 class="sans text-teal-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-info-circle mr-2"></i> Definition</h3>
+                            <p class="sans text-slate-700 leading-relaxed mb-4 text-sm">The backward variable \(\beta_t(i)\) is the probability of observing the partial sequence from \(t+1\) to the end, given the system is in state \(i\) at time \(t\).</p>
+                            <div class="bg-white rounded p-3 text-center border border-teal-100 shadow-inner"><p class="math-display text-sm text-teal-900">\(\beta_t(i) = P(O_{t+1}, \dots, O_T \mid q_t = S_i, \lambda)\)</p></div>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm flex-1 mt-6 flex flex-col justify-center">
+                            <h3 class="sans text-slate-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-sync-alt mr-2 text-slate-400"></i> Role in Learning</h3>
+                            <p class="sans text-slate-600 mb-4 text-sm">Essential for the Baum-Welch E-step. Combined with \(\alpha_t(i)\), it allows us to calculate the probability of a state at any time \(t\) given the <i>entire</i> sequence.</p>
+                        </div>
+                    </div>
+                    <div class="w-2/3 flex flex-col space-y-4">
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-5 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 1</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-2">Initialization (t = T)</h4>
+                            <p class="sans text-slate-600 text-sm mb-3">The probability of observing the "rest" of the sequence at the final step is defined as 1.</p>
+                            <div class="bg-slate-50 p-3 rounded border border-slate-200"><p class="math-display text-xl text-center text-slate-800">\(\beta_T(i) = 1\)</p></div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-5 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 2</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-2">Recursion (t = T-1 down to 1)</h4>
+                            <p class="sans text-slate-600 text-sm mb-3">Computed by summing the probabilities of moving to all possible next states \(j\).</p>
+                            <div class="bg-slate-50 p-3 rounded border border-slate-200"><p class="math-display text-xl text-center text-slate-800">\(\beta_t(i) = \sum_{j=1}^{N} a_{ij} b_j(O_{t+1}) \beta_{t+1}(j)\)</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">10</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">HMM Learning Problem</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">The Baum-Welch Algorithm</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-brain text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-8">
+                    <div class="w-1/3 flex flex-col justify-between">
+                        <div class="bg-teal-50 rounded-xl p-6 border border-teal-100 shadow-sm">
+                            <h3 class="sans text-teal-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-bullseye mr-2"></i> Purpose</h3>
+                            <p class="sans text-slate-700 leading-relaxed mb-4">Find the optimal model parameters <span class="font-serif italic">λ = (A, B, π)</span> that maximize the likelihood of the observed sequence <span class="font-serif italic">O</span>.</p>
+                            <div class="bg-white rounded p-3 text-center border border-teal-100 shadow-inner"><p class="math-display text-xl text-teal-900">\(\lambda^* = \arg\max_{\lambda} P(O | \lambda)\)</p></div>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm flex-1 mt-6 flex flex-col justify-center">
+                            <h3 class="sans text-slate-800 font-bold text-lg mb-3 flex items-center"><i class="fas fa-sync-alt mr-2 text-slate-400"></i> Methodology</h3>
+                            <p class="sans text-slate-600 mb-4 text-sm leading-relaxed">A special case of the <strong>Expectation-Maximization (EM)</strong> algorithm. It iteratively refines parameters to find a local optimum.</p>
+                            <ul class="space-y-2">
+                                <li class="flex items-start"><i class="fas fa-check-circle text-teal-500 mt-1 mr-2 text-xs"></i><p class="text-xs text-slate-600">Unsupervised learning</p></li>
+                                <li class="flex items-start"><i class="fas fa-check-circle text-teal-500 mt-1 mr-2 text-xs"></i><p class="text-xs text-slate-600">Uses Forward &amp; Backward vars</p></li>
+                                <li class="flex items-start"><i class="fas fa-check-circle text-teal-500 mt-1 mr-2 text-xs"></i><p class="text-xs text-slate-600">Guaranteed improvement</p></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="w-2/3 flex flex-col space-y-4">
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-4 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 1</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-1">E-Step: Expectation</h4>
+                            <p class="sans text-slate-600 text-xs mb-2">Compute probability of being in state <span class="italic">i</span> (\(\gamma\)) and transitioning <span class="italic">i→j</span> (\(\xi\)) at time <span class="italic">t</span>.</p>
+                            <div class="bg-slate-50 px-3 py-2 rounded border border-slate-200 grid grid-cols-2 gap-4">
+                                <p class="math-display text-lg text-center text-slate-800">\(\gamma_t(i) = \frac{\alpha_t(i)\beta_t(i)}{P(O|\lambda)}\)</p>
+                                <p class="math-display text-lg text-center text-slate-800">\(\xi_t(i,j) = \frac{\alpha_t(i)a_{ij}b_j(O_{t+1})\beta_{t+1}(j)}{P(O|\lambda)}\)</p>
+                            </div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-4 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 2</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-1">M-Step: Maximization</h4>
+                            <p class="sans text-slate-600 text-xs mb-2">Update parameters using expected counts derived from E-step.</p>
+                            <div class="bg-slate-50 px-3 py-2 rounded border border-slate-200">
+                                <div class="flex justify-between items-center text-center">
+                                    <div class="w-1/2 border-r border-slate-200"><p class="text-xs text-slate-500 mb-1">New Transition Prob.</p><p class="math-display text-lg text-slate-800">\(\bar{a}_{ij} = \frac{\sum_{t=1}^{T-1} \xi_t(i,j)}{\sum_{t=1}^{T-1} \gamma_t(i)}\)</p></div>
+                                    <div class="w-1/2 pl-4"><p class="text-xs text-slate-500 mb-1">New Emission Prob.</p><p class="math-display text-lg text-slate-800">\(\bar{b}_j(k) = \frac{\sum_{O_t=v_k} \gamma_t(j)}{\sum_{t=1}^{T} \gamma_t(j)}\)</p></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="step-card bg-white rounded-lg border-l-4 border-teal-500 shadow-sm p-4 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 bg-teal-50 text-teal-700 text-xs font-bold px-3 py-1 rounded-bl">Step 3</div>
+                            <h4 class="sans text-teal-800 font-bold text-lg mb-1">Iteration</h4>
+                            <p class="sans text-slate-600 text-sm mb-2">Repeat E and M steps until the log-likelihood stabilizes.</p>
+                            <div class="bg-slate-50 p-2 rounded border border-slate-200 text-center"><p class="math-display text-lg text-slate-800">\(\log P(O|\lambda_{new}) - \log P(O|\lambda_{old}) &lt; \epsilon\)</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-8 right-12 bg-blue-50 border border-blue-200 text-blue-800 px-4 py-2 rounded-lg shadow-sm flex items-center">
+                    <i class="fas fa-lightbulb mr-3 text-blue-600"></i>
+                    <p class="sans text-sm font-semibold">Constraint: Requires manual intervention for 'N' bases in M-step.</p>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">11</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-slate-50 text-slate-800">
+                <div class="absolute inset-0 bg-pattern-dark opacity-40 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-slate-200 flex justify-between items-end bg-white/80 backdrop-blur-sm">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Methodology</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Data Description</h1>
+                    </div>
+                    <div class="flex items-center space-x-3 opacity-60">
+                        <i class="fas fa-database text-teal-800 text-2xl"></i>
+                    </div>
+                </div>
+                <div class="flex-1 flex z-10 p-12 gap-10">
+                    <div class="w-1/2 flex flex-col space-y-6 justify-center">
+                        <h2 class="sans text-xl font-bold text-slate-700 mb-2 border-l-4 border-teal-500 pl-4">Input &amp; Evaluation Files</h2>
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden group">
+                            <div class="absolute top-0 right-0 bg-teal-600 text-white text-xs font-bold px-3 py-1 rounded-bl">Training Input</div>
+                            <div class="flex items-start">
+                                <div class="w-12 h-12 rounded-lg bg-teal-50 flex items-center justify-center flex-shrink-0 text-teal-600 group-hover:bg-teal-600 group-hover:text-white transition-colors"><i class="fas fa-dna text-2xl"></i></div>
+                                <div class="ml-5">
+                                    <h3 class="serif text-lg font-bold text-slate-900">Raw Sequence</h3>
+                                    <div class="mt-2 bg-slate-100 inline-block px-3 py-1 rounded border border-slate-200"><p class="mono text-sm text-slate-600">chr21.fa.gz</p></div>
+                                    <p class="sans text-slate-600 text-sm mt-3 leading-relaxed">Complete DNA sequence for Human Chromosome 21 (hg38). Contains the observation sequence <span class="italic font-serif">O</span>.</p>
+                                    <div class="mt-3 flex items-center space-x-4">
+                                        <span class="text-xs font-semibold text-slate-500 bg-slate-50 px-2 py-1 rounded border border-slate-200"><i class="fas fa-list-ol mr-1"></i> ~46.7M Bases</span>
+                                        <span class="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-200"><i class="fas fa-exclamation-circle mr-1"></i> Unlabeled</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 relative overflow-hidden group">
+                            <div class="absolute top-0 right-0 bg-indigo-500 text-white text-xs font-bold px-3 py-1 rounded-bl">Evaluation Only</div>
+                            <div class="flex items-start">
+                                <div class="w-12 h-12 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors"><i class="fas fa-check-double text-xl"></i></div>
+                                <div class="ml-5">
+                                    <h3 class="serif text-lg font-bold text-slate-900">Annotation Truth</h3>
+                                    <div class="mt-2 bg-slate-100 inline-block px-3 py-1 rounded border border-slate-200"><p class="mono text-sm text-slate-600">cpgIslandExt.txt.gz</p></div>
+                                    <p class="sans text-slate-600 text-sm mt-3 leading-relaxed">Official coordinates of known CpG islands. Used <strong>strictly</strong> for final validation, not during training.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-1/2 flex flex-col bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center"><h3 class="sans font-bold text-slate-700">Sequence Composition</h3><span class="text-xs text-slate-500 bg-white px-2 py-1 rounded border border-slate-200">hg38 Analysis</span></div>
+                        <div class="flex-1 relative p-4 flex flex-col items-center justify-center">
+                            <div class="w-full h-[300px]" id="compositionChart"></div>
+                            <div class="w-full mt-4 bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-start">
+                                <i class="fas fa-exclamation-triangle text-amber-500 mt-1 mr-3"></i>
+                                <div><h4 class="sans text-sm font-bold text-amber-800">Ambiguity Challenge</h4><p class="sans text-xs text-amber-700 mt-1 leading-snug">Over <strong>6 Million</strong> bases (~13%) are marked as 'N' (Unknown). Handling these gaps without biasing the model is a critical implementation hurdle.</p></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">12</p>
+                </div>
+            </div>
+            <script>
+                {
+                    const chartDom = document.getElementById('compositionChart');
+                    const myChart = echarts.init(chartDom);
+                    const data = [
+                        { value: 11820664, name: 'A (Adenine)', itemStyle: { color: '#ef4444' } },
+                        { value: 8185244, name: 'C (Cytosine)', itemStyle: { color: '#3b82f6' } },
+                        { value: 8226381, name: 'G (Guanine)', itemStyle: { color: '#eab308' } },
+                        { value: 11856330, name: 'T (Thymine)', itemStyle: { color: '#22c55e' } },
+                        { value: 6621364, name: 'N (Ambiguous)', itemStyle: { color: '#94a3b8' } }
+                    ];
+                    const option = {
+                        tooltip: { trigger: 'item', formatter: '{b}: <br/>~{c} ({d}%)' },
+                        legend: { orient: 'vertical', right: 0, top: 'center', itemWidth: 10, itemHeight: 10, textStyle: { fontSize: 11, fontFamily: 'Open Sans' } },
+                        series: [{
+                            name: 'Base Composition', type: 'pie', radius: ['50%', '75%'], center: ['35%', '50%'], avoidLabelOverlap: false,
+                            itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+                            label: { show: false, position: 'center' },
+                            emphasis: { label: { show: true, fontSize: 16, fontWeight: 'bold', fontFamily: 'Merriweather', formatter: '{b}\n{d}%' } },
+                            labelLine: { show: false },
+                            data: data
+                        }]
+                    };
+                    option && myChart.setOption(option);
+                    window.addEventListener('resize', function() { myChart.resize(); });
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Methodology: Unsupervised Learning</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Training Phase &amp; Initialization</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-cogs text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex flex-col z-10 px-24 py-10 justify-center">
+                    <p class="sans text-xl text-slate-600 mb-8 max-w-4xl leading-relaxed">We employ the <strong>Baum-Welch algorithm</strong> to learn model parameters from the raw sequence. To ensure convergence to a biologically meaningful solution rather than local noise, we utilize a heuristic initialization strategy.</p>
+                    <div class="space-y-6">
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-balance-scale text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-1 group-hover:text-teal-800 transition-colors duration-300">Neutral Start (π)</h3><p class="sans text-slate-600 text-lg leading-relaxed">We initialize the starting probabilities to <strong>0.5 for both states</strong>. This neutral distribution prevents prior bias, allowing the model to learn the true starting conditions entirely from the data during the first iteration.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-exchange-alt text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-1 group-hover:text-teal-800 transition-colors duration-300">Persistence Constraints (Matrix A)</h3><p class="sans text-slate-600 text-lg leading-relaxed">Genomic regions are contiguous segments, not rapid fluctuations. We initialize with <strong>high self-transition probabilities</strong> (e.g., Island → Island) to model this biological persistence.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-dna text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-1 group-hover:text-teal-800 transition-colors duration-300">Biological Hints (Matrix B)</h3><p class="sans text-slate-600 text-lg leading-relaxed">We provide a weak "hint" to guide the states: The <strong>CpG Island state</strong> is initialized with slightly higher probabilities for C and G emissions, while the <strong>Background state</strong> starts with a uniform distribution.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">13</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Optimization &amp; Performance</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Implementation Engineering</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-cogs text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex flex-col z-10 px-24 py-8 justify-center">
+                    <p class="sans text-xl text-slate-600 mb-8 max-w-4xl leading-relaxed">To handle the scale of genomic data (over 46 million observations), we engineered a robust implementation focusing on numerical stability, memory efficiency, and computational speed.</p>
+                    <div class="space-y-6">
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-calculator text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-2 group-hover:text-teal-800 transition-colors duration-300">Log-Space Computation</h3><p class="sans text-slate-600 text-lg leading-relaxed">All probabilities are calculated in the log-domain to prevent numerical underflow from multiplying millions of small numbers. We utilize the numerically stable <span class="font-mono text-sm bg-slate-100 px-1 py-0.5 rounded">log-sum-exp</span> function for additions.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-microchip text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-2 group-hover:text-teal-800 transition-colors duration-300">Memory Optimization</h3><p class="sans text-slate-600 text-lg leading-relaxed">We reduced the memory footprint by approximately 50% by storing only the forward matrix (α). Backward variables (β) are calculated on-the-fly during the maximization step, avoiding the need to store the full N×T backward matrix.</p></div>
+                        </div>
+                        <div class="flex items-start group">
+                            <div class="flex-shrink-0 w-12 h-12 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center mt-1 group-hover:bg-teal-100 transition-colors duration-300"><i class="fas fa-bolt text-teal-600 text-lg"></i></div>
+                            <div class="ml-6 flex-1"><h3 class="serif text-2xl font-bold text-slate-800 mb-2 group-hover:text-teal-800 transition-colors duration-300">Numba JIT Acceleration</h3><p class="sans text-slate-600 text-lg leading-relaxed">Core algorithmic loops (Forward, Backward, Viterbi) are compiled to optimized machine code using Numba JIT. This acceleration reduced training runtime to just <strong>2–3 minutes per iteration</strong> on a standard CPU.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">14</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-white text-slate-800">
+                <div class="absolute inset-0 bg-pattern opacity-30 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-teal-100 flex justify-between items-end">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Methodology Challenge</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Ambiguous 'N' Bases</h1>
+                    </div>
+                    <div class="flex items-center space-x-2 opacity-50"><i class="fas fa-exclamation-triangle text-teal-800 text-2xl"></i></div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-8 gap-12 items-center">
+                    <div class="w-1/2 space-y-6">
+                        <div class="bg-white/80 backdrop-blur-sm p-6 rounded-lg border-l-4 border-red-400 shadow-sm">
+                            <h2 class="sans text-xl font-bold text-slate-800 mb-3 flex items-center"><i class="fas fa-bug text-red-500 mr-3"></i> The Trap: Trivial Convergence</h2>
+                            <p class="sans text-slate-600 leading-relaxed text-base">Chromosome 21 contains over <strong>6 million 'N' characters</strong> (sequencing gaps). Without constraints, the HMM finds the easiest statistical pattern: it dedicates one state solely to emitting 'N's, becoming a "Gap Detector" rather than a CpG Island detector.</p>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-wrench text-teal-600"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">The Fix: Constrained M-Step</h3><p class="sans text-slate-600 mt-1">We intervene during the Maximization step of the Baum-Welch algorithm. After each update, we manually force the emission probability of 'N' to be a small constant for <em>both</em> states.</p></div>
+                            </div>
+                            <div class="flex items-start">
+                                <div class="flex-shrink-0 w-10 h-10 rounded-full bg-teal-50 flex items-center justify-center mt-1"><i class="fas fa-check-circle text-teal-600"></i></div>
+                                <div class="ml-4"><h3 class="serif text-lg font-bold text-slate-800">Forcing Biological Learning</h3><p class="sans text-slate-600 mt-1">By normalizing the rows after the constraint, the model is forced to ignore the 'N' signal and distinguish states based on the remaining A, C, G, and T composition (GC-content).</p></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-1/2 h-full flex flex-col justify-center">
+                        <div class="bg-slate-50 rounded-xl shadow-lg border border-slate-200 p-6 space-y-8">
+                            <div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <h3 class="sans font-bold text-red-600 text-sm uppercase tracking-wide"><i class="fas fa-times-circle mr-1"></i> Unconstrained (Failure)</h3>
+                                    <span class="text-xs text-slate-400 font-mono">Iteration 1</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="bg-white p-3 rounded border border-slate-100 shadow-sm">
+                                        <span class="text-xs font-bold text-slate-500 uppercase block mb-1">State 1</span>
+                                        <div class="flex items-end gap-1 h-20"><div class="w-full bg-slate-300 rounded-t h-1/4"></div><div class="w-full bg-slate-300 rounded-t h-1/4"></div><div class="w-full bg-slate-300 rounded-t h-1/4"></div><div class="w-full bg-slate-300 rounded-t h-1/4"></div><div class="w-full bg-white border border-slate-200 rounded-t h-0"></div></div>
+                                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>A</span><span>C</span><span>G</span><span>T</span><span>N</span></div>
+                                    </div>
+                                    <div class="bg-white p-3 rounded border border-slate-100 shadow-sm">
+                                        <span class="text-xs font-bold text-red-500 uppercase block mb-1">State 2 ("N-Emitter")</span>
+                                        <div class="flex items-end gap-1 h-20"><div class="w-full bg-slate-100 rounded-t h-0"></div><div class="w-full bg-slate-100 rounded-t h-0"></div><div class="w-full bg-slate-100 rounded-t h-0"></div><div class="w-full bg-slate-100 rounded-t h-0"></div><div class="w-full bg-red-400 rounded-t h-full"></div></div>
+                                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>A</span><span>C</span><span>G</span><span>T</span><span>N</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex justify-center -my-2"><i class="fas fa-arrow-down text-slate-300 text-xl"></i></div>
+                            <div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <h3 class="sans font-bold text-teal-600 text-sm uppercase tracking-wide"><i class="fas fa-check-circle mr-1"></i> Constrained (Success)</h3>
+                                    <span class="text-xs text-slate-400 font-mono">Final Model</span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="bg-white p-3 rounded border border-slate-100 shadow-sm">
+                                        <span class="text-xs font-bold text-teal-600 uppercase block mb-1">State 1 (Island)</span>
+                                        <div class="flex items-end gap-1 h-20"><div class="w-full bg-teal-200 rounded-t h-[15%]"></div><div class="w-full bg-teal-500 rounded-t h-[35%]"></div><div class="w-full bg-teal-500 rounded-t h-[35%]"></div><div class="w-full bg-teal-200 rounded-t h-[15%]"></div><div class="w-full bg-slate-300 rounded-t h-[5%]"></div></div>
+                                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>A</span><span>C</span><span>G</span><span>T</span><span>N</span></div>
+                                    </div>
+                                    <div class="bg-white p-3 rounded border border-slate-100 shadow-sm">
+                                        <span class="text-xs font-bold text-slate-600 uppercase block mb-1">State 2 (Bg)</span>
+                                        <div class="flex items-end gap-1 h-20"><div class="w-full bg-slate-400 rounded-t h-[30%]"></div><div class="w-full bg-slate-300 rounded-t h-[20%]"></div><div class="w-full bg-slate-300 rounded-t h-[20%]"></div><div class="w-full bg-slate-400 rounded-t h-[30%]"></div><div class="w-full bg-slate-300 rounded-t h-[5%]"></div></div>
+                                        <div class="flex justify-between text-[10px] text-slate-400 mt-1"><span>A</span><span>C</span><span>G</span><span>T</span><span>N</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">15</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-slate-50 text-slate-800">
+                <div class="absolute inset-0 bg-pattern-dark opacity-40 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-slate-200 flex justify-between items-end bg-white/80 backdrop-blur-sm">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Results</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Learned Model Parameters</h1>
+                    </div>
+                    <div class="flex items-center space-x-3 opacity-60">
+                        <i class="fas fa-check-circle text-teal-800 text-2xl"></i>
+                    </div>
+                </div>
+                <div class="flex-1 flex z-10 p-12 gap-8">
+                    <div class="w-1/3 flex flex-col space-y-6">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex-1 flex flex-col">
+                            <h3 class="sans text-xl font-bold text-slate-800 mb-4 flex items-center"><i class="fas fa-exchange-alt text-teal-600 mr-3"></i> Transition Matrix (A)</h3>
+                            <p class="sans text-sm text-slate-600 mb-6">Probabilities show high state persistence, reflecting the contiguous nature of genomic regions.</p>
+                            <div class="overflow-hidden rounded-lg border border-slate-200 mb-6">
+                                <table class="w-full text-sm text-left">
+                                    <thead class="bg-blue-50 text-slate-800 font-bold uppercase text-xs border-b border-slate-200">
+                                        <tr><th class="px-4 py-3">From \ To</th><th class="px-4 py-3 text-teal-700">CpG Island</th><th class="px-4 py-3 text-slate-600">Background</th></tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr class="bg-teal-50/30"><td class="px-4 py-3 font-bold text-teal-800">CpG Island</td><td class="px-4 py-3 font-mono text-teal-700 font-bold">0.999261</td><td class="px-4 py-3 font-mono text-slate-500">0.000739</td></tr>
+                                        <tr><td class="px-4 py-3 font-bold text-slate-700">Background</td><td class="px-4 py-3 font-mono text-slate-500">0.000158</td><td class="px-4 py-3 font-mono text-slate-700 font-bold">0.999842</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="mt-auto bg-slate-50 rounded-lg p-4 border border-slate-100">
+                                <div class="flex items-center justify-between mb-2"><span class="text-xs font-bold text-slate-500 uppercase">State Stability</span></div>
+                                <div class="space-y-3">
+                                    <div><div class="flex justify-between text-xs mb-1"><span class="text-teal-700 font-semibold">CpG Persistence</span><span class="text-teal-700">99.9%</span></div><div class="w-full bg-slate-200 rounded-full h-1.5"><div class="bg-teal-500 h-1.5 rounded-full" style="width: 99.9%"></div></div></div>
+                                    <div><div class="flex justify-between text-xs mb-1"><span class="text-slate-600 font-semibold">Background Persistence</span><span class="text-slate-600">99.9%</span></div><div class="w-full bg-slate-200 rounded-full h-1.5"><div class="bg-slate-400 h-1.5 rounded-full" style="width: 99.9%"></div></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-2/3 flex flex-col">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 h-full flex flex-col">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <h3 class="sans text-xl font-bold text-slate-800 mb-2 flex items-center"><i class="fas fa-chart-bar text-teal-600 mr-3"></i> Emission Matrix (B)</h3>
+                                    <p class="sans text-sm text-slate-600">Comparison of nucleotide emission probabilities between states.</p>
+                                </div>
+                                <div class="flex space-x-4 bg-slate-50 px-3 py-2 rounded border border-slate-100">
+                                    <div class="text-center"><div class="text-xs text-slate-500 uppercase">CpG GC-Content</div><div class="text-lg font-bold text-teal-600">65.4%</div></div>
+                                    <div class="w-px bg-slate-300 h-8"></div>
+                                    <div class="text-center"><div class="text-xs text-slate-500 uppercase">Bg GC-Content</div><div class="text-lg font-bold text-slate-600">39.5%</div></div>
+                                </div>
+                            </div>
+                            <div class="flex-1 w-full min-h-0" id="emissionChart"></div>
+                            <div class="mt-4 flex items-center bg-amber-50 border border-amber-100 rounded px-3 py-2">
+                                <i class="fas fa-info-circle text-amber-500 mr-2"></i>
+                                <p class="text-xs text-amber-800"><strong>Note:</strong> Ambiguous 'N' bases were constrained to a low probability (0.0001 - 0.0003) to prevent the model from learning gap-specific states.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">16</p>
+                </div>
+            </div>
+            <script>
+                {
+                    const chartDom = document.getElementById('emissionChart');
+                    const myChart = echarts.init(chartDom);
+                    const option = {
+                        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                        legend: { data: ['CpG Island State', 'Background State'], top: 0, right: 10, textStyle: { fontFamily: 'Open Sans' } },
+                        grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
+                        xAxis: [{ type: 'category', axisTick: { show: false }, data: ['A', 'C', 'G', 'T', 'N'], axisLabel: { fontSize: 14, fontWeight: 'bold', fontFamily: 'Merriweather' } }],
+                        yAxis: [{ type: 'value', name: 'Probability', max: 0.4, axisLabel: { fontFamily: 'Open Sans' } }],
+                        series: [
+                            { name: 'CpG Island State', type: 'bar', barGap: 0.2, itemStyle: { color: '#0d9488' }, data: [0.1701, 0.3276, 0.3266, 0.1754, 0.0003] },
+                            { name: 'Background State', type: 'bar', itemStyle: { color: '#64748b' }, data: [0.3020, 0.1982, 0.1971, 0.3026, 0.0001] }
+                        ]
+                    };
+                    option && myChart.setOption(option);
+                    window.addEventListener('resize', function() { myChart.resize(); });
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-slate-50 text-slate-800">
+                <div class="absolute inset-0 bg-pattern-dark opacity-40 z-0"></div>
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-slate-200 flex justify-between items-end bg-white/80 backdrop-blur-sm">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Results</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Performance Evaluation</h1>
+                    </div>
+                    <div class="flex items-center space-x-3 opacity-60">
+                        <i class="fas fa-chart-line text-teal-800 text-2xl"></i>
+                    </div>
+                </div>
+                <div class="flex-1 flex z-10 px-12 py-10 gap-8">
+                    <div class="w-full flex flex-col space-y-6">
+                        <div class="bg-white rounded-xl p-6 border-l-8 border-teal-500 shadow-sm flex items-center justify-between relative overflow-hidden transition-transform hover:-translate-y-1">
+                            <div class="absolute right-0 top-0 h-full w-32 bg-gradient-to-l from-teal-50 to-transparent opacity-50"></div>
+                            <div class="z-10">
+                                <p class="sans text-sm font-bold text-teal-600 uppercase tracking-wide mb-1">Sensitivity (Recall)</p>
+                                <h2 class="serif text-6xl font-bold text-slate-800">97.31%</h2>
+                                <p class="sans text-slate-500 text-sm mt-2">Successfully identified nearly all true CpG islands</p>
+                            </div>
+                            <div class="z-10 w-16 h-16 rounded-full bg-teal-100 flex items-center justify-center text-teal-600 text-3xl"><i class="fas fa-bullseye"></i></div>
+                        </div>
+                        <div class="flex space-x-16">
+                            <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex-1 transition-transform hover:-translate-y-1">
+                                <div class="flex justify-between items-start mb-2"><p class="sans text-xs font-bold text-slate-500 uppercase">Specificity</p><i class="fas fa-filter text-slate-300"></i></div>
+                                <h3 class="serif text-3xl font-bold text-slate-700">76.77%</h3><p class="sans text-xs text-slate-400 mt-1">True Negative Rate</p>
+                            </div>
+                            <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex-1 transition-transform hover:-translate-y-1">
+                                <div class="flex justify-between items-start mb-2"><p class="sans text-xs font-bold text-slate-500 uppercase">Overall Accuracy</p><i class="fas fa-balance-scale text-slate-300"></i></div>
+                                <h3 class="serif text-3xl font-bold text-slate-700">76.92%</h3><p class="sans text-xs text-slate-400 mt-1">Correct Predictions</p>
+                            </div>
+                        </div>
+                        <div class="flex-1 bg-white rounded-xl border border-slate-200 shadow-sm p-4 relative">
+                            <div class="absolute top-4 left-4 z-10"><p class="sans text-xs font-bold text-slate-400 uppercase">Metric Comparison</p></div>
+                            <div class="w-full h-full" id="metricsChart"></div>
+                        </div>
+                    </div>
+                    <div class="w-centre flex flex-col space-y-6">
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex-1 flex flex-col">
+                            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center"><h3 class="sans font-bold text-slate-700">Confusion Matrix</h3><span class="text-xs text-slate-500 bg-white px-2 py-1 rounded border border-slate-200">Nucleotide Level Counts</span></div>
+                            <div class="p-6 flex-1 flex flex-col justify-center">
+                                <div class="grid grid-cols-3 gap-1 mb-2">
+                                    <div class="p-2"></div>
+                                    <div class="bg-teal-50 p-2 text-center rounded text-xs font-bold text-teal-800 uppercase">Predicted: Island</div>
+                                    <div class="bg-slate-100 p-2 text-center rounded text-xs font-bold text-slate-600 uppercase">Predicted: Background</div>
+                                    <div class="bg-teal-50 p-3 flex items-center justify-end rounded"><span class="text-xs font-bold text-teal-800 uppercase writing-mode-vertical transform ">Actual: Island</span></div>
+                                    <div class="bg-teal-100/50 border-2 border-teal-200 p-4 rounded text-center flex flex-col justify-center"><span class="text-xs text-teal-600 font-bold uppercase mb-1">True Positive</span><span class="serif text-2xl font-bold text-teal-900">339,118</span><span class="text-xs text-teal-600/70 mt-1">97.3% Captured</span></div>
+                                    <div class="bg-amber-50 border border-amber-200 p-4 rounded text-center flex flex-col justify-center relative overflow-hidden"><div class="absolute top-0 right-0 w-3 h-3 bg-amber-400 rounded-bl-full"></div><span class="text-xs text-amber-700 font-bold uppercase mb-1">False Negative</span><span class="serif text-2xl font-bold text-amber-900">9,366</span><span class="text-xs text-amber-600/70 mt-1">Very Low Miss Rate</span></div>
+                                    <div class="bg-slate-100 p-3 flex items-center justify-end rounded"><span class="text-xs font-bold text-slate-600 uppercase writing-mode-vertical transform ">Actual: Bg</span></div>
+                                    <div class="bg-amber-50 border border-amber-200 p-4 rounded text-center flex flex-col justify-center relative overflow-hidden"><div class="absolute top-0 right-0 w-3 h-3 bg-amber-400 rounded-bl-full"></div><span class="text-xs text-amber-700 font-bold uppercase mb-1">False Positive</span><span class="serif text-2xl font-bold text-amber-900">10,770,258</span><span class="text-xs text-amber-600/70 mt-1">Boundary Over-extension</span></div>
+                                    <div class="bg-teal-100/50 border-2 border-teal-200 p-4 rounded text-center flex flex-col justify-center"><span class="text-xs text-teal-600 font-bold uppercase mb-1">True Negative</span><span class="serif text-2xl font-bold text-teal-900">35,591,241</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-r-lg shadow-sm">
+                            <div class="flex items-start"><i class="fas fa-lightbulb text-amber-500 mt-1 mr-3 text-lg"></i><div><h4 class="sans font-bold text-amber-900 text-sm">Interpretation</h4><p class="sans text-sm text-amber-800 mt-1 leading-relaxed">The model prioritizes sensitivity, ensuring almost no CpG islands are missed. The high False Positive rate indicates the model often classifies flanking regions ("shoulders") as part of the island, a common trait in HMM segmentation.</p></div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">17</p>
+                </div>
+            </div>
+            <script>
+                {
+                    const chartDom = document.getElementById('metricsChart');
+                    const myChart = echarts.init(chartDom);
+                    const option = {
+                        grid: { top: '25%', bottom: '15%', left: '10%', right: '5%' },
+                        tooltip: { trigger: 'axis', formatter: '{b}: {c}%' },
+                        xAxis: { type: 'category', data: ['Sensitivity', 'Specificity', 'Accuracy'], axisLine: { show: false }, axisTick: { show: false }, axisLabel: { fontFamily: 'Open Sans', fontWeight: 'bold', color: '#64748b' } },
+                        yAxis: { type: 'value', max: 100, splitLine: { lineStyle: { type: 'dashed' } } },
+                        series: [{
+                            data: [
+                                { value: 97.31, itemStyle: { color: '#0d9488' } },
+                                { value: 76.77, itemStyle: { color: '#64748b' } },
+                                { value: 76.92, itemStyle: { color: '#94a3b8' } }
+                            ],
+                            type: 'bar', barWidth: '40%',
+                            label: { show: true, position: 'top', formatter: '{c}%', fontFamily: 'Open Sans', fontWeight: 'bold' },
+                            showBackground: true, backgroundStyle: { color: 'rgba(180, 180, 180, 0.1)', borderRadius: 5 },
+                            itemStyle: { borderRadius: [5, 5, 0, 0] }
+                        }]
+                    };
+                    option && myChart.setOption(option);
+                    window.addEventListener('resize', function() { myChart.resize(); });
+                }
+            </script>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-slate-50 text-slate-800">
+                <div class="absolute inset-0 bg-pattern-dark opacity-40 z-0"></div>
+                
+                <div class="z-10 px-12 pt-10 pb-4 border-b border-slate-200 flex justify-between items-end bg-white/80 backdrop-blur-sm">
+                    <div>
+                        <p class="sans text-teal-700 font-bold uppercase tracking-widest text-xs mb-1">Summary</p>
+                        <h1 class="serif text-4xl font-bold text-slate-900">Final Conclusions</h1>
+                    </div>
+                    <div class="flex items-center space-x-3 opacity-60">
+                        <i class="fas fa-check-circle text-teal-800 text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="flex-1 flex z-10 p-12 gap-8 items-stretch">
+
+                    <div class="w-1/3 flex flex-col">
+                        <div class="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 h-full flex flex-col transition-transform hover:-translate-y-1">
+                            <div class="w-14 h-14 rounded-xl bg-teal-50 flex items-center justify-center text-teal-600 mb-6">
+                                <i class="fas fa-search text-2xl"></i>
+                            </div>
+                            <h3 class="serif text-xl font-bold text-slate-800 mb-4">High Success Rate</h3>
+                            <p class="sans text-slate-600 leading-relaxed">
+                                The model is excellent at finding CpG islands. It almost never misses a real island in the DNA sequence. This makes it a very reliable tool for identifying important biological regions.
+                            </p>
+                            <div class="mt-auto pt-4 border-t border-slate-100">
+                                <p class="sans text-xs text-teal-600 font-bold uppercase">Main Result</p>
+                                <p class="sans text-xs text-slate-500 font-semibold">Reliable discovery of islands.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-1/3 flex flex-col">
+                        <div class="bg-white rounded-2xl p-8 shadow-sm border border-slate-200 h-full flex flex-col transition-transform hover:-translate-y-1">
+                            <div class="w-14 h-14 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 mb-6">
+                                <i class="fas fa-dna text-2xl"></i>
+                            </div>
+                            <h3 class="serif text-xl font-bold text-slate-800 mb-4">DNA Structure</h3>
+                            <p class="sans text-slate-600 leading-relaxed">
+                                The model learned that DNA follows a specific pattern. It correctly identified that islands and background areas are long, continuous stretches of information, not just random letters.
+                            </p>
+                            <div class="mt-auto pt-4 border-t border-slate-100">
+                                <p class="sans text-xs text-indigo-600 font-bold uppercase">Main Result</p>
+                                <p class="sans text-xs text-slate-500 font-semibold">Correctly models DNA patterns.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-1/3 flex flex-col">
+                        <div class="bg-teal-800 rounded-2xl p-8 shadow-lg text-white h-full flex flex-col relative overflow-hidden transition-transform hover:-translate-y-1">
+                            <div class="absolute -right-4 -bottom-4 opacity-10 transform rotate-12">
+                                <i class="fas fa-expand-arrows-alt text-[120px]"></i>
+                            </div>
+                            <div class="w-14 h-14 rounded-xl bg-white/10 flex items-center justify-center text-teal-300 mb-6 border border-white/20">
+                                <i class="fas fa-arrows-alt-h text-2xl"></i>
+                            </div>
+                            <h3 class="serif text-xl font-bold mb-4">Wider Predictions</h3>
+                            <p class="sans text-teal-50 leading-relaxed">
+                                The model often makes the islands wider than they really are by including the edges. This is a common behavior for HMMs, but it ensures that the most important parts are always found.
+                            </p>
+                            <div class="mt-auto pt-4 border-t border-white/10">
+                                <p class="sans text-xs text-teal-300 font-bold uppercase tracking-widest">Main Result</p>
+                                <p class="sans text-xs text-teal-100/70 font-semibold">Prioritizes discovery over exact edges.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">18</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="slide">
+            <div class="w-full h-full relative flex flex-col bg-dots text-slate-800">
+                <div class="z-10 pt-7 border-b border-slate-200 bg-white/90 backdrop-blur-sm"></div>
+                <div class="bg-teal-700 text-white p-8 shadow-lg h-full flex items-center justify-center text-center">
+                    <h2 class="serif text-5xl font-bold leading-tight">THANKS FOR YOUR ATTENTION</h2>
+                </div>
+                <div class="z-10 absolute bottom-0 w-full h-7 border-t border-slate-200 bg-white/90 flex justify-between items-center px-12">
+                    <p class="sans text-xs text-slate-400">Unsupervised Detection of CpG Islands using HMMs</p>
+                    <p class="sans text-xs font-bold text-teal-700">19</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="left-nav-controls">
+        <button class="nav-btn" onclick="prevSlide()">❮</button>
+    </div>
+    <div class="right-nav-controls">
+        <button class="nav-btn" onclick="nextSlide()">❯</button>
+    </div>
+
+    <script>
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+
+        function showSlide(index) {
+            slides.forEach((slide, i) => {
+                slide.classList.remove('active');
+                if (i === index) {
+                    slide.classList.add('active');
+                    // Trigger window resize to fix ECharts rendering when unhidden
+                    window.dispatchEvent(new Event('resize'));
+                }
+            });
+        }
+
+        function nextSlide() {
+            if (currentSlide < slides.length - 1) {
+                currentSlide++;
+                showSlide(currentSlide);
+            }
+        }
+
+        function prevSlide() {
+            if (currentSlide > 0) {
+                currentSlide--;
+                showSlide(currentSlide);
+            }
+        }
+
+        // Keyboard Navigation
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                prevSlide();
+            }
+        });
+
+        // Initialize
+        showSlide(0);
+    </script>
+</body>
+</html>
